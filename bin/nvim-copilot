@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ $# -gt 1 ]]; then
+    printf 'Usage: nvim-copilot [directory]\n' >&2
+    exit 2
+fi
+
+directory="${1:-$PWD}"
+if [[ ! -d "$directory" ]]; then
+    printf 'Directory does not exist: %s\n' "$directory" >&2
+    exit 1
+fi
+directory="$(cd -- "$directory" && pwd)"
+
+for command_name in tmux nvim gh; do
+    if ! command -v "$command_name" >/dev/null 2>&1; then
+        printf 'Required command is not installed: %s\n' "$command_name" >&2
+        exit 1
+    fi
+done
+
+session_name="nvim-copilot"
+suffix=2
+while tmux has-session -t "=$session_name" 2>/dev/null; do
+    session_name="nvim-copilot-$suffix"
+    ((suffix += 1))
+done
+
+tmux new-session -d -s "$session_name" -c "$directory" nvim
+tmux split-window -h -t "$session_name" -c "$directory" gh copilot
+tmux select-layout -t "$session_name" even-horizontal
+
+if [[ -n "${TMUX:-}" ]]; then
+    tmux switch-client -t "$session_name"
+else
+    exec tmux attach-session -t "$session_name"
+fi
