@@ -20,7 +20,14 @@ zstyle ':vcs_info:git:*' formats '%b'
 # Set up the prompt (with git branch name)
 setopt PROMPT_SUBST
 
-PROMPT='[%n@%m %1~]%F{green}(${vcs_info_msg_0_})%F{white}$ '
+# Kube context / AWS profile (red when production), then user, host, dir and branch.
+PROMPT='${_PROD_PROMPT}[%n@%m %1~]%F{green}(${vcs_info_msg_0_})%F{white}$ '
+
+# Production guard: prompt indicator and confirmation before changing prod.
+# Resolved through the ~/.zshrc symlink so it works before setup.sh runs again.
+_prod_guard_file=${${(%):-%x}:A:h:h}/zsh/prod-guard.zsh
+[[ -r $_prod_guard_file ]] && source $_prod_guard_file
+unset _prod_guard_file
 
 
 
@@ -32,3 +39,7 @@ fi
 
 
 export PATH
+
+# Machine- and employer-specific settings (for example PROD_PATTERN) stay out of
+# this public repository.
+[[ -r $HOME/.zshrc.local ]] && source $HOME/.zshrc.local
