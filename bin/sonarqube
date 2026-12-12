@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+# Starts a local SonarQube server at http://localhost:9000, reusing its volumes
+# and container between runs.
+set -euo pipefail
+
+CONTAINER=sonarqube
+NETWORK=sonar-net
+
+if docker container inspect "$CONTAINER" >/dev/null 2>&1; then
+    docker start "$CONTAINER" >/dev/null
+    printf 'SonarQube container started: http://localhost:9000\n'
+    exit 0
+fi
+
+for volume in sonarqube_data sonarqube_logs sonarqube_extensions; do
+    docker volume create --name "$volume" >/dev/null
+done
+if ! docker network inspect "$NETWORK" >/dev/null 2>&1; then
+    docker network create "$NETWORK" >/dev/null
+fi
+
+# Published on loopback only, so SonarQube is not reachable from other machines
+# on the network (for example with WSL mirrored networking).
+docker run -d --name "$CONTAINER" \
+    -p 127.0.0.1:9000:9000 \
+    --network "$NETWORK" \
+    -e SONAR_ELASTICSEARCH_STARTUP_TIMEOUT=120 \
+    -v sonarqube_data:/opt/sonarqube/data \
+    -v sonarqube_extensions:/opt/sonarqube/extensions \
+    -v sonarqube_logs:/opt/sonarqube/logs \
+    sonarqube:community >/dev/null
+printf 'SonarQube container created: http://localhost:9000\n'
